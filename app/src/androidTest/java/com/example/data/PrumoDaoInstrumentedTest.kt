@@ -154,6 +154,33 @@ class PrumoDaoInstrumentedTest {
     }
 
     @Test
+    fun editingSaleReconcilesStockAndReplacesLinkedCashEntryAtomically() = runBlocking {
+        val itemId = createItem(10L)
+        val original = saleFor(itemId, 3L)
+        val saleId = dao.saveSaleAtomic(original)
+
+        val edited = original.copy(
+            id = saleId,
+            quantity = 4L,
+            grossAmountCents = 18_000L,
+            paymentMethod = "Cartão",
+            paymentStatus = "PENDING"
+        )
+        dao.saveSaleAtomic(edited)
+
+        assertEquals(6L, dao.stockItemById(itemId)?.quantity)
+        assertEquals(4L, dao.stockItemById(itemId)?.soldUnitsCount)
+        assertEquals(1, dao.allSales().size)
+        assertEquals(1, dao.allCashEntries().size)
+        val linkedCash = dao.allCashEntries().single()
+        assertEquals(saleId, linkedCash.saleId)
+        assertEquals(18_000L, linkedCash.amountCents)
+        assertEquals("Cartão", linkedCash.paymentMethod)
+        assertEquals("PENDING", linkedCash.status)
+        assertEquals(3, dao.allStockMovements().size)
+    }
+
+    @Test
     fun deletingSaleRestoresInventoryAndRemovesLinkedCashEntry() = runBlocking {
         val itemId = createItem(5L)
         dao.saveSaleAtomic(saleFor(itemId, 2L))
