@@ -38,6 +38,12 @@ jobs:
           languages: java-kotlin
           build-mode: manual
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform 37-ext2
+        run: sdkmanager "platforms;android-37-ext2"
+
       - name: Bootstrap Gradle Wrapper
         run: |
           GRADLE_VERSION="$(grep -oE 'gradle-[0-9.]+-bin.zip' gradle/wrapper/gradle-wrapper.properties | sed 's/gradle-//; s/-bin.zip//')"
@@ -51,7 +57,7 @@ jobs:
           chmod +x ./gradlew
 
       - name: Compile Kotlin sources for CodeQL
-        run: ./gradlew --no-configuration-cache :app:compileDebugKotlin
+        run: ./gradlew --no-configuration-cache --no-build-cache --rerun-tasks clean :app:compileDebugKotlin
 
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@v4
