@@ -178,7 +178,7 @@ fun CashEntryDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CashEntryType.entries.forEach { t ->
+                    CashEntryType.entries.filter { it != CashEntryType.UNKNOWN }.forEach { t ->
                         FilterChip(
                             selected = type == t,
                             onClick = {
@@ -255,7 +255,7 @@ fun CashEntryDialog(
 
                 Text("Status", style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CashEntryStatus.entries.forEach { st ->
+                    CashEntryStatus.entries.filter { it != CashEntryStatus.UNKNOWN }.forEach { st ->
                         FilterChip(
                             selected = status == st,
                             onClick = { status = st },
