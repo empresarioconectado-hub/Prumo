@@ -193,4 +193,38 @@ class PrumoDaoInstrumentedTest {
         assertEquals(0, dao.allCashEntries().size)
         assertEquals(2, dao.allStockMovements().size)
     }
+    @Test
+    fun editingSaleThatWouldRestoreStockAboveMaximumRollsBackAllChanges() = runBlocking {
+        val itemId = createItem(PrumoValidation.MAX_STOCK_UNITS)
+        val original = saleFor(itemId, 1L)
+        val saleId = dao.saveSaleAtomic(original)
+
+        val current = dao.stockItemById(itemId)!!
+        dao.updateStockItem(current.copy(quantity = PrumoValidation.MAX_STOCK_UNITS))
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { dao.saveSaleAtomic(original.copy(id = saleId, grossAmountCents = 16_000L)) }
+        }
+
+        assertEquals(PrumoValidation.MAX_STOCK_UNITS, dao.stockItemById(itemId)?.quantity)
+        assertEquals(15_000L, dao.allSales().single().grossAmountCents)
+        assertEquals(15_000L, dao.allCashEntries().single().amountCents)
+    }
+
+    @Test
+    fun deletingSaleWithInconsistentSoldCounterFailsWithoutPartialDeletion() = runBlocking {
+        val itemId = createItem(10L)
+        val saleId = dao.saveSaleAtomic(saleFor(itemId, 2L))
+        val current = dao.stockItemById(itemId)!!
+        dao.updateStockItem(current.copy(soldUnitsCount = 0L))
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { dao.deleteSaleAtomic(saleId) }
+        }
+
+        assertEquals(1, dao.allSales().size)
+        assertEquals(1, dao.allCashEntries().size)
+        assertEquals(8L, dao.stockItemById(itemId)?.quantity)
+    }
+
 }
