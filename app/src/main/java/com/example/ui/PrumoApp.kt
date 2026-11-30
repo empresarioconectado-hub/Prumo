@@ -428,6 +428,18 @@ fun PrumoApp() {
         }
     }
 
+    LaunchedEffect(dashboardData.financialCalculationError) {
+        dashboardData.financialCalculationError?.let { snackbarHostState.showSnackbar(it) }
+    }
+
+    LaunchedEffect(dashboardData.invalidCashEntryCount) {
+        if (dashboardData.invalidCashEntryCount > 0) {
+            snackbarHostState.showSnackbar(
+                "${dashboardData.invalidCashEntryCount} lançamento(s) têm tipo/status desconhecido e foram excluídos dos indicadores. Revise os dados."
+            )
+        }
+    }
+
     LaunchedEffect(Unit) {
         viewModel.saleSavedEvents.collect { savedSale ->
             pendingReceiptSale = savedSale
