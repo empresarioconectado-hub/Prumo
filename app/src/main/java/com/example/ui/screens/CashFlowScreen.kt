@@ -103,6 +103,23 @@ fun CashFlowScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (data.invalidCashEntryCount > 0) {
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "${data.invalidCashEntryCount} lançamento(s) têm tipo ou status desconhecido. Eles não entram nos indicadores; edite os registros para corrigir a classificação.",
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
+        }
+
         // Filtro por Mês/Ano
         item {
             MonthFilterHeader(
@@ -205,7 +222,7 @@ fun CashFlowScreen(
                         onClick = { selectedStatus = null },
                         label = { Text("Todos status") }
                     )
-                    CashEntryStatus.entries.forEach { st ->
+                    CashEntryStatus.entries.filter { it != CashEntryStatus.UNKNOWN }.forEach { st ->
                         FilterChip(
                             selected = selectedStatus == st,
                             onClick = { selectedStatus = if (selectedStatus == st) null else st },
@@ -414,6 +431,7 @@ private fun CashEntryCard(
     onDelete: () -> Unit
 ) {
     val isDark = isSystemInDarkTheme()
+    val isUnknown = entry.entryType == CashEntryType.UNKNOWN || entry.entryStatus == CashEntryStatus.UNKNOWN
     val isIncome = entry.entryType == CashEntryType.INCOME
     val isPending = entry.entryStatus == CashEntryStatus.PENDING
 
@@ -443,13 +461,15 @@ private fun CashEntryCard(
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "${if (isIncome) "+" else "-"}${privacyMoney(entry.amountCents, hideValues)}",
+                        text = "${if (isUnknown) "!" else if (isIncome) "+" else "-"}${privacyMoney(entry.amountCents, hideValues)}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (isIncome) MaterialTheme.colorScheme.primary else PrumoDanger
+                        color = if (isUnknown) MaterialTheme.colorScheme.error else if (isIncome) MaterialTheme.colorScheme.primary else PrumoDanger
                     )
                     Surface(
-                        color = if (isPending) {
+                        color = if (isUnknown) {
+                            MaterialTheme.colorScheme.errorContainer
+                        } else if (isPending) {
                             if (isDark) PrumoDarkAlertYellowBg else PrumoAlertYellowBg
                         } else {
                             MaterialTheme.colorScheme.primaryContainer
@@ -460,7 +480,9 @@ private fun CashEntryCard(
                             text = entry.entryStatus.label,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = if (isPending) {
+                            color = if (isUnknown) {
+                                MaterialTheme.colorScheme.onErrorContainer
+                            } else if (isPending) {
                                 if (isDark) PrumoAlertYellow else PrumoAlertYellowInk
                             } else {
                                 MaterialTheme.colorScheme.primary
@@ -476,7 +498,14 @@ private fun CashEntryCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (isPending) {
+                if (isUnknown) {
+                    Text(
+                        "Corrija o tipo/status para incluir este lançamento nos indicadores.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
+                } else if (isPending) {
                     OutlinedButton(
                         onClick = onTogglePaid,
                         shape = RoundedCornerShape(10.dp),
