@@ -35,6 +35,12 @@ jobs:
           java-version: '21'
           cache: gradle
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform 37-ext2
+        run: sdkmanager "platforms;android-37-ext2"
+
       - name: Bootstrap Gradle Wrapper
         run: |
           GRADLE_VERSION="$(grep -oE 'gradle-[0-9.]+-bin.zip' gradle/wrapper/gradle-wrapper.properties | sed 's/gradle-//; s/-bin.zip//')"
@@ -113,6 +119,12 @@ jobs:
           java-version: '21'
           cache: gradle
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform 37-ext2
+        run: sdkmanager "platforms;android-37-ext2"
+
       - name: Bootstrap Gradle Wrapper
         run: |
           GRADLE_VERSION="$(grep -oE 'gradle-[0-9.]+-bin.zip' gradle/wrapper/gradle-wrapper.properties | sed 's/gradle-//; s/-bin.zip//')"
@@ -175,6 +187,12 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform 37-ext2
+        run: sdkmanager "platforms;android-37-ext2"
 
       - name: Bootstrap Gradle Wrapper
         run: |
