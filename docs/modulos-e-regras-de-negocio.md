@@ -148,7 +148,7 @@ Os detalhes estão em [Backup e restauração](backup-e-restauracao.md).
 ## 11. Funcionalidades fora do escopo atual
 
 Os itens abaixo não devem ser considerados disponíveis até que exista implementação e validação correspondente:
-- autenticação ou bloqueio biométrico/PIN;
+- configuração de tempo de bloqueio automático e política de sessão; o bloqueio opcional por biometria/credencial Android já está implementado, mas requer validação em dispositivos reais;
 - sincronização em nuvem dos registros financeiros;
 - integração bancária;
 - contas recorrentes e parcelamentos;
