@@ -29,7 +29,7 @@ class FinancialStatementsCalculatorTest {
         )
         val dre = FinancialStatementsCalculator.incomeStatement(1L, 0L, 15L, entries)
         assertEquals(100_000L, dre.grossRevenueCents)
-        assertEquals(50_000L, dre.netRevenueCents - 50_000L)
+        assertEquals(100_000L, dre.netRevenueCents)
         assertEquals(50_000L, dre.ebitdaCents)
         val cash = FinancialStatementsCalculator.cashFlow(1L, 0L, 15L, entries)
         assertEquals(0L, cash.inflowsCents)
