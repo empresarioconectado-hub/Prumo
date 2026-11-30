@@ -3,6 +3,7 @@ package com.example.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.PrumoRepository
+import com.example.domain.FinancialCalculator
 import com.example.model.BusinessSettings
 import com.example.model.CashEntry
 import com.example.model.CashEntryStatus
@@ -95,7 +96,9 @@ data class PrumoDashboardData(
     val estimatedRestockCostCents: Long = 0L,
     // DRE & Ranking
     val dreMonth: DreSummary = DreSummary(),
-    val sellerRanking: List<SellerRankingItem> = emptyList()
+    val sellerRanking: List<SellerRankingItem> = emptyList(),
+    val financialCalculationError: String? = null,
+    val invalidCashEntryCount: Int = 0
 ) {
     val hasAnyData: Boolean
         get() = allCashEntries.isNotEmpty() || stockItems.isNotEmpty() ||
@@ -146,7 +149,11 @@ class PrumoViewModel(
         repository.fixedExpensesFlow,
         _selectedMonth
     ) { raw, fixedExpenses, monthFilter ->
-        buildDashboardData(raw, fixedExpenses, monthFilter)
+        try {
+            buildDashboardData(raw, fixedExpenses, monthFilter)
+        } catch (_: ArithmeticException) {
+            PrumoDashboardData(financialCalculationError = "Não foi possível calcular os indicadores: os valores acumulados excedem o limite suportado. Revise os lançamentos.")
+        }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000L),
@@ -177,28 +184,35 @@ class PrumoViewModel(
         val paidBeforeMonth = allCash.filter {
             it.dateMillis < monthStart && it.entryStatus == CashEntryStatus.PAID
         }
-        val monthInitialBalance = settings.initialBalanceCents +
-            paidBeforeMonth.filter { it.entryType == CashEntryType.INCOME }.sumOf { it.amountCents } -
-            paidBeforeMonth.filter { it.entryType == CashEntryType.EXPENSE }.sumOf { it.amountCents }
+        val monthInitialBalance = FinancialCalculator.add(
+            settings.initialBalanceCents,
+            FinancialCalculator.subtract(
+                FinancialCalculator.sumByCents(paidBeforeMonth.filter { it.entryType == CashEntryType.INCOME }) { it.amountCents },
+                FinancialCalculator.sumByCents(paidBeforeMonth.filter { it.entryType == CashEntryType.EXPENSE }) { it.amountCents }
+            )
+        )
 
         val allPaidIncome = allCash.filter { it.entryType == CashEntryType.INCOME && it.entryStatus == CashEntryStatus.PAID }
-            .sumOf { it.amountCents }
+            .let { FinancialCalculator.sumByCents(it) { entry -> entry.amountCents } }
         val allPaidExpense = allCash.filter { it.entryType == CashEntryType.EXPENSE && it.entryStatus == CashEntryStatus.PAID }
-            .sumOf { it.amountCents }
-        val realizedBalance = settings.initialBalanceCents + allPaidIncome - allPaidExpense
+            .let { FinancialCalculator.sumByCents(it) { entry -> entry.amountCents } }
+        val realizedBalance = FinancialCalculator.add(settings.initialBalanceCents, FinancialCalculator.subtract(allPaidIncome, allPaidExpense))
 
         val monthPaidIncome = monthCash.filter { it.entryType == CashEntryType.INCOME && it.entryStatus == CashEntryStatus.PAID }
-            .sumOf { it.amountCents }
+            .let { FinancialCalculator.sumByCents(it) { entry -> entry.amountCents } }
         val monthPaidExpense = monthCash.filter { it.entryType == CashEntryType.EXPENSE && it.entryStatus == CashEntryStatus.PAID }
-            .sumOf { it.amountCents }
+            .let { FinancialCalculator.sumByCents(it) { entry -> entry.amountCents } }
         val monthPendingIncome = monthCash.filter { it.entryType == CashEntryType.INCOME && it.entryStatus == CashEntryStatus.PENDING }
-            .sumOf { it.amountCents }
+            .let { FinancialCalculator.sumByCents(it) { entry -> entry.amountCents } }
         val monthPendingExpense = monthCash.filter { it.entryType == CashEntryType.EXPENSE && it.entryStatus == CashEntryStatus.PENDING }
-            .sumOf { it.amountCents }
+            .let { FinancialCalculator.sumByCents(it) { entry -> entry.amountCents } }
         val monthPartnerWithdrawals = monthCash.filter { it.isPartnerWithdrawal }
-            .sumOf { it.amountCents }
+            .let { FinancialCalculator.sumByCents(it) { entry -> entry.amountCents } }
 
-        val monthPredictedEndBalance = monthInitialBalance + monthPaidIncome + monthPendingIncome - monthPaidExpense - monthPendingExpense
+        val monthPredictedEndBalance = FinancialCalculator.subtract(
+            FinancialCalculator.add(FinancialCalculator.add(monthInitialBalance, monthPaidIncome), monthPendingIncome),
+            FinancialCalculator.add(monthPaidExpense, monthPendingExpense)
+        )
 
         // 30-day day-by-day simulator/projection from today
         val dayMs = 24L * 60L * 60L * 1000L
@@ -210,17 +224,17 @@ class PrumoViewModel(
             val dayStart = todayStart + offset * dayMs
             val dayEnd = dayStart + dayMs - 1L
             val dayItems = pendingAll.filter { it.dateMillis in dayStart..dayEnd }
-            val dayIn = dayItems.filter { it.entryType == CashEntryType.INCOME }.sumOf { it.amountCents }
-            val dayOut = dayItems.filter { it.entryType == CashEntryType.EXPENSE }.sumOf { it.amountCents }
+            val dayIn = dayItems.filter { it.entryType == CashEntryType.INCOME }.let { FinancialCalculator.sumByCents(it) { entry -> entry.amountCents } }
+            val dayOut = dayItems.filter { it.entryType == CashEntryType.EXPENSE }.let { FinancialCalculator.sumByCents(it) { entry -> entry.amountCents } }
             // Include overdue pending items on day 0
             val overdueDelta = if (offset == 0) {
                 val overdue = pendingAll.filter { it.dateMillis < todayStart }
-                val overdueIn = overdue.filter { it.entryType == CashEntryType.INCOME }.sumOf { it.amountCents }
-                val overdueOut = overdue.filter { it.entryType == CashEntryType.EXPENSE }.sumOf { it.amountCents }
-                overdueIn - overdueOut
+                val overdueIn = overdue.filter { it.entryType == CashEntryType.INCOME }.let { FinancialCalculator.sumByCents(it) { entry -> entry.amountCents } }
+                val overdueOut = overdue.filter { it.entryType == CashEntryType.EXPENSE }.let { FinancialCalculator.sumByCents(it) { entry -> entry.amountCents } }
+                FinancialCalculator.subtract(overdueIn, overdueOut)
             } else 0L
 
-            runningBalance += (dayIn - dayOut + overdueDelta)
+            runningBalance = FinancialCalculator.add(runningBalance, FinancialCalculator.add(FinancialCalculator.subtract(dayIn, dayOut), overdueDelta))
             DailyCashPoint(
                 dayOffset = offset,
                 dateMillis = dayStart,
@@ -245,24 +259,24 @@ class PrumoViewModel(
             }.thenBy { it.name.lowercase() }
         )
         val criticalOrReorder = sortedStock.filter { it.status != StockStatus.NORMAL }
-        val totalStockCost = sortedStock.sumOf { it.stockCostValueCents }
-        val totalStockPotentialSale = sortedStock.sumOf { it.potentialSaleValueCents }
-        val restockCost = criticalOrReorder.sumOf { it.estimatedPurchaseCostCents }
+        val totalStockCost = FinancialCalculator.sumByCents(sortedStock) { it.stockCostValueCents }
+        val totalStockPotentialSale = FinancialCalculator.sumByCents(sortedStock) { it.potentialSaleValueCents }
+        val restockCost = FinancialCalculator.sumByCents(criticalOrReorder) { it.estimatedPurchaseCostCents }
 
         // Sales, Fixed Expenses & DRE for selected month
         val monthSales = raw.sales.filter { monthFilter.matches(it.saleDateMillis) }
         val monthFixed = fixedExpenses.filter { monthFilter.matches(it.dateMillis) }
 
-        val grossRevenue = monthSales.sumOf { it.grossAmountCents }
-        val salesTaxes = monthSales.sumOf { it.taxCents }
-        val netRevenue = grossRevenue - salesTaxes
-        val cmv = monthSales.sumOf { it.costAmountCents }
-        val commissions = monthSales.sumOf { it.commissionCents }
-        val contributionMargin = netRevenue - cmv - commissions
+        val grossRevenue = FinancialCalculator.sumByCents(monthSales) { it.grossAmountCents }
+        val salesTaxes = FinancialCalculator.sumByCents(monthSales) { it.taxCents }
+        val netRevenue = FinancialCalculator.subtract(grossRevenue, salesTaxes)
+        val cmv = FinancialCalculator.sumByCents(monthSales) { it.costAmountCents }
+        val commissions = FinancialCalculator.sumByCents(monthSales) { it.commissionCents }
+        val contributionMargin = FinancialCalculator.subtract(FinancialCalculator.subtract(netRevenue, cmv), commissions)
 
-        val fixedTotal = monthFixed.sumOf { it.amountCents }
-        val fixedByCategory = monthFixed.groupBy { it.category }.mapValues { (_, list) -> list.sumOf { it.amountCents } }
-        val ebitda = contributionMargin - fixedTotal
+        val fixedTotal = monthFixed.let { FinancialCalculator.sumByCents(it) { entry -> entry.amountCents } }
+        val fixedByCategory = monthFixed.groupBy { it.category }.mapValues { (_, list) -> list.let { FinancialCalculator.sumByCents(it) { entry -> entry.amountCents } } }
+        val ebitda = FinancialCalculator.subtract(contributionMargin, fixedTotal)
 
         val dreMonth = DreSummary(
             grossRevenueCents = grossRevenue,
@@ -286,14 +300,14 @@ class PrumoViewModel(
         val ranking = allSellerNames.map { sellerName ->
             val profile = raw.sellers.firstOrNull { it.name.equals(sellerName, ignoreCase = true) }
             val sellerSales = salesBySeller[sellerName].orEmpty()
-            val totalSold = sellerSales.sumOf { it.grossAmountCents }
+            val totalSold = FinancialCalculator.sumByCents(sellerSales) { it.grossAmountCents }
             val goal = profile?.monthlyGoalCents ?: 1_000_000L
             val commRate = profile?.commissionPercent ?: sellerSales.firstOrNull()?.commissionPercent ?: 5.0
             val estCommission = if (profile != null) {
                 BigDecimal.valueOf(totalSold).multiply(BigDecimal.valueOf(profile.commissionPercent))
                     .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).longValueExact()
             } else {
-                sellerSales.sumOf { it.commissionCents }
+                FinancialCalculator.sumByCents(sellerSales) { it.commissionCents }
             }
             SellerRankingItem(
                 sellerId = profile?.id,
@@ -332,7 +346,8 @@ class PrumoViewModel(
             criticalOrReorderItems = criticalOrReorder,
             estimatedRestockCostCents = restockCost,
             dreMonth = dreMonth,
-            sellerRanking = ranking
+            sellerRanking = ranking,
+            invalidCashEntryCount = allCash.count { it.entryType == CashEntryType.UNKNOWN || it.entryStatus == CashEntryStatus.UNKNOWN }
         )
     }
 

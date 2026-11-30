@@ -220,11 +220,14 @@ interface PrumoDao {
 
 private suspend fun PrumoDao.reverseSaleStock(sale: SaleRecord) {
     val stockId = sale.stockItemId ?: return
-    val item = stockItemById(stockId) ?: return
-    updateStockItem(item.copy(
+    val item = stockItemById(stockId)
+        ?: error("Produto vinculado à venda #${sale.id} não foi encontrado; estorno cancelado.")
+    val restored = item.copy(
         quantity = Math.addExact(item.quantity, sale.quantity),
-        soldUnitsCount = (item.soldUnitsCount - sale.quantity).coerceAtLeast(0L)
-    ))
+        soldUnitsCount = Math.subtractExact(item.soldUnitsCount, sale.quantity)
+    )
+    PrumoValidation.stockItem(restored)
+    updateStockItem(restored)
     insertStockMovement(StockMovement(
         stockItemId = item.id, sku = item.sku, productName = item.name,
         movementType = StockMovementType.ADJUSTMENT.name, quantity = sale.quantity,

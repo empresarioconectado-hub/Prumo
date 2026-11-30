@@ -22,8 +22,8 @@ internal object PrumoValidation {
     fun cashEntry(entry: CashEntry) {
         require(entry.description.isNotBlank() && entry.description.length <= 120) { "Informe uma descrição de até 120 caracteres." }
         require(entry.amountCents in 1L..MAX_MONEY_CENTS) { "O valor do lançamento está fora do limite permitido." }
-        require(entry.type in CashEntryType.entries.map { it.name }) { "Tipo de lançamento inválido." }
-        require(entry.status in CashEntryStatus.entries.map { it.name }) { "Status do lançamento inválido." }
+        require(entry.type == CashEntryType.INCOME.name || entry.type == CashEntryType.EXPENSE.name) { "Tipo de lançamento inválido." }
+        require(entry.status == CashEntryStatus.PAID.name || entry.status == CashEntryStatus.PENDING.name) { "Status do lançamento inválido." }
         require(entry.category.isNotBlank() && entry.account.isNotBlank() && entry.paymentMethod.isNotBlank()) {
             "Categoria, conta e forma de pagamento são obrigatórias."
         }

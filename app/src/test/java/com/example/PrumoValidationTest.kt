@@ -6,6 +6,7 @@ import com.example.model.FixedExpense
 import com.example.model.SaleRecord
 import com.example.model.SellerProfile
 import com.example.model.StockItem
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -54,4 +55,25 @@ class PrumoValidationTest {
         val expense = FixedExpense(description = "", category = "Aluguel", amountCents = 0L, dateMillis = 1L)
         assertThrows(IllegalArgumentException::class.java) { PrumoValidation.fixedExpense(expense) }
     }
+    @Test
+    fun unknownCashEntryTypeAndStatusAreNotConvertedToFinancialDefaults() {
+        assertEquals(CashEntryType.UNKNOWN, CashEntryType.fromRaw("UNRECOGNIZED_TYPE"))
+        assertEquals(CashEntryStatus.UNKNOWN, CashEntryStatus.fromRaw("UNRECOGNIZED_STATUS"))
+    }
+
+    @Test
+    fun cashEntryRejectsUnknownTypeAndStatus() {
+        val base = CashEntry(
+            description = "Lançamento legado", amountCents = 100L, type = "INCOME",
+            category = "Outros", account = "Conta Principal", paymentMethod = "Pix",
+            status = "PAID", dateMillis = 1L
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            PrumoValidation.cashEntry(base.copy(type = "UNRECOGNIZED_TYPE"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            PrumoValidation.cashEntry(base.copy(status = "UNRECOGNIZED_STATUS"))
+        }
+    }
+
 }

@@ -35,6 +35,17 @@ jobs:
           java-version: '21'
           cache: gradle
 
+      - name: Install Android platform 37.2
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager não foi encontrado em $SDK_ROOT/cmdline-tools."
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37.2"
+
       - name: Bootstrap Gradle Wrapper
         run: |
           GRADLE_VERSION="$(grep -oE 'gradle-[0-9.]+-bin.zip' gradle/wrapper/gradle-wrapper.properties | sed 's/gradle-//; s/-bin.zip//')"
@@ -59,6 +70,15 @@ jobs:
             fi
           done
           exit 1
+
+      - name: Upload Room schema artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: prumo-room-schemas
+          path: app/schemas/
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Run Android lint
         run: ./gradlew --no-configuration-cache lintDebug
@@ -112,6 +132,17 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+
+      - name: Install Android platform 37.2
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager não foi encontrado em $SDK_ROOT/cmdline-tools."
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37.2"
 
       - name: Bootstrap Gradle Wrapper
         run: |
@@ -175,6 +206,17 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+
+      - name: Install Android platform 37.2
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager não foi encontrado em $SDK_ROOT/cmdline-tools."
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37.2"
 
       - name: Bootstrap Gradle Wrapper
         run: |

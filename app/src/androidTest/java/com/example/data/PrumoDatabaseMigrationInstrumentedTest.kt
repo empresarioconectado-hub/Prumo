@@ -93,7 +93,7 @@ interface PrumoDatabaseV1Dao {
         FixedExpenseV1::class
     ],
     version = 1,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class PrumoDatabaseV1 : RoomDatabase() {
     abstract fun v1Dao(): PrumoDatabaseV1Dao

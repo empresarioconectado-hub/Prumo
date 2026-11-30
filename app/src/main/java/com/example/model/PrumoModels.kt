@@ -13,15 +13,15 @@ private fun Long.percentOf(percent: Double): Long =
         .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).longValueExact()
 
 enum class CashEntryType(val label: String) {
-    INCOME("Entrada"), EXPENSE("Saída");
+    INCOME("Entrada"), EXPENSE("Saída"), UNKNOWN("Tipo desconhecido");
     companion object {
-        fun fromRaw(raw: String): CashEntryType = entries.firstOrNull { it.name == raw } ?: INCOME
+        fun fromRaw(raw: String): CashEntryType = entries.firstOrNull { it.name == raw } ?: UNKNOWN
     }
 }
 enum class CashEntryStatus(val label: String) {
-    PAID("Pago"), PENDING("Pendente");
+    PAID("Pago"), PENDING("Pendente"), UNKNOWN("Status desconhecido");
     companion object {
-        fun fromRaw(raw: String): CashEntryStatus = entries.firstOrNull { it.name == raw } ?: PAID
+        fun fromRaw(raw: String): CashEntryStatus = entries.firstOrNull { it.name == raw } ?: UNKNOWN
     }
 }
 enum class StockStatus(val label: String) { NORMAL("NORMAL"), REORDER("REPOR AGORA"), OUT_OF_STOCK("CRÍTICO - ZERADO") }
@@ -65,24 +65,24 @@ data class StockItem(
     val lossUnitsCount: Long = 0L,
     @ColumnInfo(defaultValue = "0") val initialQuantity: Long = quantity
 ) {
-    val reorderPoint: Long get() = ceil(avgDailySales * leadTimeDays).toLong() + minStock
+    val reorderPoint: Long get() = Math.addExact(ceil(avgDailySales * leadTimeDays).toLong(), minStock)
     val status: StockStatus get() = when {
         quantity <= 0L -> StockStatus.OUT_OF_STOCK
         quantity <= reorderPoint -> StockStatus.REORDER
         else -> StockStatus.NORMAL
     }
-    val stockCostValueCents: Long get() = max(0L, quantity) * unitCostCents
-    val potentialSaleValueCents: Long get() = max(0L, quantity) * unitPriceCents
+    val stockCostValueCents: Long get() = Math.multiplyExact(max(0L, quantity), unitCostCents)
+    val potentialSaleValueCents: Long get() = Math.multiplyExact(max(0L, quantity), unitPriceCents)
     val turnoverRatio: Double get() {
         val average = (initialQuantity.toDouble() + quantity.toDouble()) / 2.0
         return if (average > 0.0) soldUnitsCount.toDouble() / average else 0.0
     }
     val suggestedPurchaseQty: Long get() {
         if (status == StockStatus.NORMAL) return 0L
-        val target = max(reorderPoint * 2L, minStock + 5L)
-        return max(1L, target - max(0L, quantity))
+        val target = max(Math.multiplyExact(reorderPoint, 2L), Math.addExact(minStock, 5L))
+        return max(1L, Math.subtractExact(target, max(0L, quantity)))
     }
-    val estimatedPurchaseCostCents: Long get() = suggestedPurchaseQty * unitCostCents
+    val estimatedPurchaseCostCents: Long get() = Math.multiplyExact(suggestedPurchaseQty, unitCostCents)
 }
 
 @Entity(tableName = "stock_movements")
@@ -117,7 +117,7 @@ data class SaleRecord(
 ) {
     val taxCents: Long get() = grossAmountCents.percentOf(taxPercent)
     val commissionCents: Long get() = grossAmountCents.percentOf(commissionPercent)
-    val contributionMarginCents: Long get() = grossAmountCents - taxCents - costAmountCents - commissionCents
+    val contributionMarginCents: Long get() = Math.subtractExact(Math.subtractExact(Math.subtractExact(grossAmountCents, taxCents), costAmountCents), commissionCents)
 }
 
 @Entity(tableName = "seller_profiles")

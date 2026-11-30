@@ -6,7 +6,7 @@ plugins {
 
 android {
   namespace = "com.example"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
+  compileSdk { version = release(37) { minorApiLevel = 2 } }
 
   defaultConfig {
     // Identificador definitivo da publicação. O namespace Kotlin permanece separado.
@@ -63,6 +63,10 @@ android {
   }
 }
 
+
+ksp {
+  arg("room.schemaLocation", "$projectDir/schemas")
+}
 
 dependencies {
   implementation(platform(libs.androidx.compose.bom))
