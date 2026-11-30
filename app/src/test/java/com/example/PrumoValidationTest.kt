@@ -6,6 +6,7 @@ import com.example.model.FixedExpense
 import com.example.model.SaleRecord
 import com.example.model.SellerProfile
 import com.example.model.StockItem
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
