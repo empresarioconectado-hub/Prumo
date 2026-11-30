@@ -65,7 +65,7 @@ data class StockItem(
     val lossUnitsCount: Long = 0L,
     @ColumnInfo(defaultValue = "0") val initialQuantity: Long = quantity
 ) {
-    val reorderPoint: Long get() = ceil(avgDailySales * leadTimeDays).toLong() + minStock
+    val reorderPoint: Long get() = Math.addExact(ceil(avgDailySales * leadTimeDays).toLong(), minStock)
     val status: StockStatus get() = when {
         quantity <= 0L -> StockStatus.OUT_OF_STOCK
         quantity <= reorderPoint -> StockStatus.REORDER
@@ -79,8 +79,8 @@ data class StockItem(
     }
     val suggestedPurchaseQty: Long get() {
         if (status == StockStatus.NORMAL) return 0L
-        val target = max(reorderPoint * 2L, minStock + 5L)
-        return max(1L, target - max(0L, quantity))
+        val target = max(Math.multiplyExact(reorderPoint, 2L), Math.addExact(minStock, 5L))
+        return max(1L, Math.subtractExact(target, max(0L, quantity)))
     }
     val estimatedPurchaseCostCents: Long get() = Math.multiplyExact(suggestedPurchaseQty, unitCostCents)
 }
@@ -117,7 +117,7 @@ data class SaleRecord(
 ) {
     val taxCents: Long get() = grossAmountCents.percentOf(taxPercent)
     val commissionCents: Long get() = grossAmountCents.percentOf(commissionPercent)
-    val contributionMarginCents: Long get() = grossAmountCents - taxCents - costAmountCents - commissionCents
+    val contributionMarginCents: Long get() = Math.subtractExact(Math.subtractExact(Math.subtractExact(grossAmountCents, taxCents), costAmountCents), commissionCents)
 }
 
 @Entity(tableName = "seller_profiles")
