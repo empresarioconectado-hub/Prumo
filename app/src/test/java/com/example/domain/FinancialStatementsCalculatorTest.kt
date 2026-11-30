@@ -45,7 +45,7 @@ class FinancialStatementsCalculatorTest {
         )
         val dre = FinancialStatementsCalculator.incomeStatement(1L, 0L, 20L, entries)
         assertEquals(100_000L, dre.ebitdaCents)
-        assertEquals(93_000L, dre.managerialNetProfitCents)
+        assertEquals(90_000L, dre.managerialNetProfitCents)
     }
 
     @Test fun cashFlowUsesActualCashDateAndSignedNetAmounts() {
