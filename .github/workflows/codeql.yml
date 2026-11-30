@@ -41,8 +41,8 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android platform 37-ext2
-        run: sdkmanager "platforms;android-37-ext2"
+      - name: Install Android platform 37.2
+        run: sdkmanager "platforms;android-37.2"
 
       - name: Bootstrap Gradle Wrapper
         run: |
