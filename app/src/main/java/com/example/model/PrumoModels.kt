@@ -13,15 +13,15 @@ private fun Long.percentOf(percent: Double): Long =
         .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).longValueExact()
 
 enum class CashEntryType(val label: String) {
-    INCOME("Entrada"), EXPENSE("Saída");
+    INCOME("Entrada"), EXPENSE("Saída"), UNKNOWN("Tipo desconhecido");
     companion object {
-        fun fromRaw(raw: String): CashEntryType = entries.firstOrNull { it.name == raw } ?: INCOME
+        fun fromRaw(raw: String): CashEntryType = entries.firstOrNull { it.name == raw } ?: UNKNOWN
     }
 }
 enum class CashEntryStatus(val label: String) {
-    PAID("Pago"), PENDING("Pendente");
+    PAID("Pago"), PENDING("Pendente"), UNKNOWN("Status desconhecido");
     companion object {
-        fun fromRaw(raw: String): CashEntryStatus = entries.firstOrNull { it.name == raw } ?: PAID
+        fun fromRaw(raw: String): CashEntryStatus = entries.firstOrNull { it.name == raw } ?: UNKNOWN
     }
 }
 enum class StockStatus(val label: String) { NORMAL("NORMAL"), REORDER("REPOR AGORA"), OUT_OF_STOCK("CRÍTICO - ZERADO") }
@@ -71,8 +71,8 @@ data class StockItem(
         quantity <= reorderPoint -> StockStatus.REORDER
         else -> StockStatus.NORMAL
     }
-    val stockCostValueCents: Long get() = max(0L, quantity) * unitCostCents
-    val potentialSaleValueCents: Long get() = max(0L, quantity) * unitPriceCents
+    val stockCostValueCents: Long get() = Math.multiplyExact(max(0L, quantity), unitCostCents)
+    val potentialSaleValueCents: Long get() = Math.multiplyExact(max(0L, quantity), unitPriceCents)
     val turnoverRatio: Double get() {
         val average = (initialQuantity.toDouble() + quantity.toDouble()) / 2.0
         return if (average > 0.0) soldUnitsCount.toDouble() / average else 0.0
@@ -82,7 +82,7 @@ data class StockItem(
         val target = max(reorderPoint * 2L, minStock + 5L)
         return max(1L, target - max(0L, quantity))
     }
-    val estimatedPurchaseCostCents: Long get() = suggestedPurchaseQty * unitCostCents
+    val estimatedPurchaseCostCents: Long get() = Math.multiplyExact(suggestedPurchaseQty, unitCostCents)
 }
 
 @Entity(tableName = "stock_movements")
