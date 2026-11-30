@@ -1,6 +1,7 @@
 package com.example.data
 
 import com.example.model.CashEntry
+import com.example.model.CashEntryStatus
 import com.example.model.CashEntryType
 import com.example.model.FixedExpense
 import com.example.model.SaleRecord
