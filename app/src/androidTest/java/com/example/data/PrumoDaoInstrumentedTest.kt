@@ -227,4 +227,22 @@ class PrumoDaoInstrumentedTest {
         assertEquals(8L, dao.stockItemById(itemId)?.quantity)
     }
 
+    @Test
+    fun stockSkuUniqueIndexRejectsCaseOnlyDuplicate() = runBlocking {
+        createItem(10L)
+        assertThrows(android.database.sqlite.SQLiteConstraintException::class.java) {
+            runBlocking {
+                dao.insertStockItem(
+                    StockItem(
+                        sku = "test-001", name = "Produto duplicado", category = "Mercadorias",
+                        quantity = 1L, minStock = 1L, leadTimeDays = 1L, avgDailySales = 0.0,
+                        unitCostCents = 100L, unitPriceCents = 200L
+                    )
+                )
+            }
+        }
+        assertEquals(1, dao.allStockItems().size)
+        assertEquals("TEST-001", dao.allStockItems().single().sku)
+    }
+
 }

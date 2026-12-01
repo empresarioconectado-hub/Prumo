@@ -2,6 +2,7 @@ package com.example.model
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -48,10 +49,10 @@ data class CashEntry(
         (category.contains("Pró-labore", true) || category.contains("Retirada", true))
 }
 
-@Entity(tableName = "stock_items")
+@Entity(tableName = "stock_items", indices = [Index(value = ["sku"], unique = true)])
 data class StockItem(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
-    val sku: String,
+    @ColumnInfo(collate = ColumnInfo.NOCASE) val sku: String,
     val name: String,
     val category: String,
     val unit: String = "un",

@@ -53,8 +53,8 @@ interface PrumoDao {
     @Query("SELECT * FROM stock_items") suspend fun allStockItems(): List<StockItem>
     @Query("SELECT * FROM stock_items WHERE id = :id LIMIT 1") suspend fun stockItemById(id: Long): StockItem?
     @Query("SELECT COUNT(*) FROM stock_items WHERE sku = :sku COLLATE NOCASE AND id != :excludeId") suspend fun countStockItemsWithSku(sku: String, excludeId: Long): Int
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertStockItem(item: StockItem): Long
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertStockItems(items: List<StockItem>)
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertStockItem(item: StockItem): Long
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertStockItems(items: List<StockItem>)
     @Update suspend fun updateStockItem(item: StockItem)
     @Query("DELETE FROM stock_items WHERE id = :id") suspend fun deleteStockItemById(id: Long)
     @Query("DELETE FROM stock_items") suspend fun clearStockItems()
@@ -65,16 +65,20 @@ interface PrumoDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertStockMovements(movements: List<StockMovement>)
 
     @Transaction
-    suspend fun insertStockItemWithOpeningMovement(item: StockItem, movement: StockMovement?): Long {
-        val id = insertStockItem(item)
-        if (movement != null) insertStockMovement(movement.copy(stockItemId = id))
-        return id
-    }
-
-    @Transaction
-    suspend fun updateStockItemWithMovement(item: StockItem, movement: StockMovement?) {
-        updateStockItem(item)
-        if (movement != null) insertStockMovement(movement)
+    suspend fun saveStockItemWithMovement(item: StockItem, movement: StockMovement?): Long {
+        require(countStockItemsWithSku(item.sku, item.id) == 0) {
+            "Já existe um produto cadastrado com este SKU (sem diferenciar maiúsculas/minúsculas)."
+        }
+        return if (item.id == 0L) {
+            val id = insertStockItem(item)
+            movement?.let { insertStockMovement(it.copy(stockItemId = id)) }
+            id
+        } else {
+            require(stockItemById(item.id) != null) { "Produto não encontrado para edição." }
+            updateStockItem(item)
+            movement?.let { insertStockMovement(it) }
+            item.id
+        }
     }
     @Query("DELETE FROM stock_movements") suspend fun clearStockMovements()
 

@@ -74,7 +74,6 @@ class PrumoRepository(
 
     suspend fun saveStockItem(item: StockItem) {
         PrumoValidation.stockItem(item)
-        require(dao.countStockItemsWithSku(item.sku.trim(), item.id) == 0) { "Já existe um produto cadastrado com este SKU." }
         if (item.id == 0L) {
             val openingMovement = if (item.quantity > 0L) StockMovement(
                 stockItemId = 0L, sku = item.sku, productName = item.name,
@@ -82,7 +81,7 @@ class PrumoRepository(
                 unitCostCents = item.unitCostCents, referenceNote = "Saldo inicial do cadastro",
                 dateMillis = System.currentTimeMillis()
             ) else null
-            dao.insertStockItemWithOpeningMovement(item, openingMovement)
+            dao.saveStockItemWithMovement(item, openingMovement)
         } else {
             val current = dao.stockItemById(item.id)
                 ?: error("Produto não encontrado para edição.")
@@ -94,7 +93,7 @@ class PrumoRepository(
                 unitCostCents = item.unitCostCents, referenceNote = "Ajuste manual de saldo",
                 dateMillis = System.currentTimeMillis()
             ) else null
-            dao.updateStockItemWithMovement(item, movement)
+            dao.saveStockItemWithMovement(item, movement)
         }
     }
     suspend fun applyStockMovement(item: StockItem, movementType: StockMovementType, units: Long): Boolean {

@@ -79,9 +79,70 @@ data class FixedExpenseV1(
 interface PrumoDatabaseV1Dao {
     @Insert suspend fun insertCashEntry(entry: CashEntryV1): Long
     @Insert suspend fun insertStockItem(item: StockItemV1): Long
+    @androidx.room.Query("SELECT sku FROM stock_items ORDER BY id") suspend fun allStockSkus(): List<String>
     @Insert suspend fun insertSale(sale: SaleRecordV1): Long
     @Insert suspend fun insertSeller(seller: SellerProfileV1): Long
     @Insert suspend fun insertFixedExpense(expense: FixedExpenseV1): Long
+    @Test
+    fun migrationToUniqueSkuIndexRejectsCaseInsensitiveDuplicatesWithoutChangingRows() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "prumo_duplicate_sku_migration_test.db"
+        context.deleteDatabase(databaseName)
+
+        var versionOneDatabase: PrumoDatabaseV1? = null
+        var migratedDatabase: PrumoDatabase? = null
+        try {
+            versionOneDatabase = Room.databaseBuilder(
+                context, PrumoDatabaseV1::class.java, databaseName
+            ).build()
+            val oldDao = versionOneDatabase.v1Dao()
+            oldDao.insertStockItem(
+                StockItemV1(
+                    sku = "dup-001", name = "Produto A", category = "Geral", unit = "un",
+                    quantity = 5L, minStock = 1L, leadTimeDays = 1L, avgDailySales = 1.0,
+                    unitCostCents = 100L, unitPriceCents = 200L, soldUnitsCount = 0L,
+                    lossUnitsCount = 0L
+                )
+            )
+            oldDao.insertStockItem(
+                StockItemV1(
+                    sku = "DUP-001", name = "Produto B", category = "Geral", unit = "un",
+                    quantity = 7L, minStock = 1L, leadTimeDays = 1L, avgDailySales = 1.0,
+                    unitCostCents = 100L, unitPriceCents = 200L, soldUnitsCount = 0L,
+                    lossUnitsCount = 0L
+                )
+            )
+            versionOneDatabase.close()
+            versionOneDatabase = null
+
+            assertThrows(IllegalStateException::class.java) {
+                runBlocking {
+                    migratedDatabase = Room.databaseBuilder(
+                        context, PrumoDatabase::class.java, databaseName
+                    ).addMigrations(
+                        PrumoDatabase.MIGRATION_1_2,
+                        PrumoDatabase.MIGRATION_2_3
+                    ).build()
+                    migratedDatabase!!.openHelper.writableDatabase
+                }
+            }
+
+            // A migração é transacional: após a falha, a base v1 continua íntegra.
+            val reopenedV1 = Room.databaseBuilder(
+                context, PrumoDatabaseV1::class.java, databaseName
+            ).build()
+            try {
+                assertEquals(listOf("dup-001", "DUP-001"), reopenedV1.v1Dao().allStockSkus())
+            } finally {
+                reopenedV1.close()
+            }
+        } finally {
+            migratedDatabase?.close()
+            versionOneDatabase?.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
 }
 
 @Database(
@@ -179,7 +240,7 @@ class PrumoDatabaseMigrationInstrumentedTest {
                 context,
                 PrumoDatabase::class.java,
                 databaseName
-            ).addMigrations(PrumoDatabase.MIGRATION_1_2).build()
+            ).addMigrations(PrumoDatabase.MIGRATION_1_2, PrumoDatabase.MIGRATION_2_3).build()
 
             val migratedDao = migratedDatabase.prumoDao()
             val cash = migratedDao.allCashEntries().single()
